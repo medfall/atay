@@ -1,4 +1,4 @@
-# Atay — Parle à un Mauritanien au hasard
+# Etay — Parle à un Mauritanien au hasard
 
 Site statique (aucun build), en français et en arabe (bouton de langue, ou lien direct `?lang=ar`). Chat anonyme 1-à-1 via Supabase Realtime (presence + broadcast) : aucune table, aucun message stocké.
 
