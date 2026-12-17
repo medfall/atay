@@ -1,6 +1,6 @@
 # Atay — Parle à un Mauritanien au hasard
 
-Site statique (aucun build). Chat anonyme 1-à-1 via Supabase Realtime (presence + broadcast) : aucune table, aucun message stocké.
+Site statique (aucun build), en français et en arabe (bouton de langue, ou lien direct `?lang=ar`). Chat anonyme 1-à-1 via Supabase Realtime (presence + broadcast) : aucune table, aucun message stocké.
 
 ## Mise en route
 1. Crée un projet sur supabase.com (gratuit). Realtime est activé par défaut.
