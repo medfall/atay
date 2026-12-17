@@ -92,12 +92,25 @@ h1 span:last-child{color:#a1a1aa}
 @keyframes r{to{transform:rotate(360deg)}}
 #search h2{font:700 24px 'Plus Jakarta Sans',sans-serif;margin:0 0 6px}
 #search p{color:var(--mute);margin:0 0 26px}
+#waitBox{margin:-6px 0 22px}
+.wait{font-size:14px;color:var(--mute);margin:0 0 12px}
+.wa{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:6px}
+.go.sm{font-size:15px;padding:12px 20px}
+.bot{align-self:flex-start;background:#1d2a22;border:1px solid #00a95c55;border-end-start-radius:4px}
 .ghost{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 22px;min-height:44px}
 </style>
 <section id="search" class="hide">
   <div class="spin"></div>
   <h2 data-i18n="searching"></h2>
   <p id="searchSub">Salon · thème</p>
+  <div id="waitBox" class="hide">
+    <p class="wait" data-i18n="waitLong"></p>
+    <div class="wa">
+      <button class="go sm" id="botBtn"><span data-i18n="botBtn"></span></button>
+      <button class="ghost" id="invite"><span data-i18n="invite"></span></button>
+    </div>
+    <p class="wait" id="copied"></p>
+  </div>
   <button class="ghost" id="cancel" data-i18n="cancel"></button>
 </section>
 
@@ -169,7 +182,18 @@ const I18N = {
     hello: 'Tu es connecté avec un inconnu. Dis salam 👋', typing: "L'inconnu écrit…", left: "L'inconnu a quitté la discussion.",
     reported: 'Merci, ton signalement a été pris en compte. La discussion est terminée.',
     etq: "Par respect pour la vie privée, les captures d'écran sont déconseillées sur Etay.",
-    online: n => n + ' en ligne', demoCount: 'Démo', hint: 'Thème facultatif : sans thème, tu peux tomber sur tout le monde.'
+    online: n => n + ' en ligne', demoCount: 'Démo', hint: 'Thème facultatif : sans thème, tu peux tomber sur tout le monde.',
+    waitLong: "Personne pour l'instant. En attendant :", botBtn: '🤖 Discuter avec Etay Bot', invite: '📲 Inviter un ami',
+    inviteText: 'Viens discuter avec moi sur Etay RIM, le chat anonyme mauritanien 🍵 https://etay-rim.vercel.app', copied: 'Lien copié, colle-le à tes amis !',
+    botLabel: 'Etay Bot 🤖 · robot', botIntro: "Tu discutes avec Etay Bot, un robot (pas une vraie personne). La recherche continue : dès qu'une vraie personne est disponible, tu seras mis en relation.",
+    realFound: '✅ Une vraie personne est disponible !',
+    bot: ["Salam ! Je suis Etay Bot 🤖. Je te tiens compagnie le temps qu'une vraie personne arrive.",
+      'Tu nous écris d’où ? De Mauritanie ou de la diaspora ?',
+      'Et toi, ton atay, plutôt bien sucré ou léger ? 🍵',
+      'Petite question culture : tu connais Chinguetti ? La ville est célèbre pour ses bibliothèques de manuscrits anciens.',
+      'Je ne suis qu’un robot, je ne comprends pas tout 😅. Je continue à chercher quelqu’un pour toi.',
+      'Astuce : partage le lien Etay à tes amis, plus on est nombreux, plus vite on trouve quelqu’un !',
+      'Je cherche toujours une vraie personne pour toi…']
   },
   ar: {
     title: 'Etay RIM · تحدّث مع موريتاني بشكل عشوائي', switch: 'Français',
@@ -183,7 +207,18 @@ const I18N = {
     hello: 'أنت الآن متصل بشخص مجهول. قل السلام عليكم 👋', typing: 'المجهول يكتب…', left: 'غادر المجهول المحادثة.',
     reported: 'شكرًا، تم تسجيل بلاغك. انتهت المحادثة.',
     etq: 'احترامًا للخصوصية، يُنصح بعدم أخذ لقطات للشاشة على أتاي.',
-    online: n => n + ' متصل الآن', demoCount: 'تجريبي', hint: 'الموضوع اختياري: بدون موضوع، يمكنك التحدث مع الجميع.'
+    online: n => n + ' متصل الآن', demoCount: 'تجريبي', hint: 'الموضوع اختياري: بدون موضوع، يمكنك التحدث مع الجميع.',
+    waitLong: 'لا أحد حاليًا. في انتظار ذلك:', botBtn: '🤖 تحدّث مع Etay Bot', invite: '📲 ادعُ صديقًا',
+    inviteText: 'تعال تحدّث معي على Etay RIM، الدردشة الموريتانية المجهولة 🍵 https://etay-rim.vercel.app/?lang=ar', copied: 'تم نسخ الرابط، أرسله لأصدقائك!',
+    botLabel: 'Etay Bot 🤖 · روبوت', botIntro: 'أنت تتحدث مع Etay Bot، وهو روبوت (وليس شخصًا حقيقيًا). البحث مستمر: بمجرد توفر شخص حقيقي سيتم ربطك به.',
+    realFound: '✅ يوجد شخص حقيقي متاح الآن!',
+    bot: ['السلام عليكم! أنا Etay Bot 🤖. سأؤنسك حتى يصل شخص حقيقي.',
+      'من أين تكتب؟ من موريتانيا أم من الجالية؟',
+      'وأنت، الأتاي تفضّله بسكر كثير أم خفيف؟ 🍵',
+      'سؤال ثقافي صغير: هل تعرف شنقيط؟ المدينة مشهورة بمكتباتها من المخطوطات القديمة.',
+      'أنا مجرد روبوت ولا أفهم كل شيء 😅. ما زلت أبحث لك عن شخص.',
+      'نصيحة: شارك رابط Etay مع أصدقائك، كلما كثرنا وجدنا محاورًا أسرع!',
+      'ما زلت أبحث لك عن شخص حقيقي…']
   }
 };
 const $ = id => document.getElementById(id);
@@ -251,18 +286,18 @@ function supabaseTransport() {
   lobby.on('presence', { event: 'sync' }, () => {
     const s = lobby.presenceState();
     setCount(Object.keys(s).length);
-    if (mode === 'search' && !partner) match(s);
+    if (searching() && !partner) match(s);
   })
   .on('broadcast', { event: 'invite' }, ({ payload: p }) => {
     // quelqu'un nous propose une discussion : on accepte si on est libre
-    if (p.to !== me || mode !== 'search' || partner || invTo) return;
+    if (p.to !== me || !searching() || partner || invTo) return;
     bc('accept', { from: me, to: p.from }); open(p.from);
   })
   .on('broadcast', { event: 'accept' }, ({ payload: p }) => {
     if (p.to !== me || p.from !== invTo || partner) return;
     clearTimeout(invTimer); invTo = null; open(p.from);
   })
-  .subscribe(s => { if (s === 'SUBSCRIBED') track(mode === 'search' ? 'waiting' : 'idle'); });
+  .subscribe(s => { if (s === 'SUBSCRIBED') track(searching() ? 'waiting' : 'idle'); });
 
   // salon "Tout le monde" compatible avec tous ; thème ignoré après 10 s d'attente
   function ok(m) {
@@ -298,7 +333,7 @@ function supabaseTransport() {
         .on('presence', { event: 'sync' }, () => { if (chat?.presenceState()[partner]) link(); })
         .on('presence', { event: 'leave' }, ({ key }) => { if (linked && key === partner) lost(); })
         .subscribe(s => { if (s === 'SUBSCRIBED') { chat.track({}); chat.send({ type:'broadcast', event:'hello', payload:{} }); } });
-    hsTimer = setTimeout(() => { if (!linked) { tries.set(p, Date.now()); drop(); if (mode === 'search') track('waiting'); } }, 15000);
+    hsTimer = setTimeout(() => { if (!linked) { tries.set(p, Date.now()); drop(); if (searching()) track('waiting'); } }, 15000);
   }
   function drop() { clearTimeout(hsTimer); if (chat) sb.removeChannel(chat); chat = null; partner = null; linked = false; }
   function lost() { if (!partner) return; tries.set(partner, Date.now()); drop(); track('idle'); T.onLeft(); }
@@ -331,7 +366,7 @@ function demoTransport() {
 }
 
 const hooks = {
-  onConnect() { show('chat'); $('log').innerHTML = ''; $('ctheme').textContent = label(); setOpen(true); sys(t('hello')); $('msg').focus(); },
+  onConnect() { const wasBot = botMode; stopBot(); show('chat'); $('log').innerHTML = ''; $('ctheme').textContent = label(); setOpen(true); if (wasBot) sys(t('realFound')); sys(t('hello')); $('msg').focus(); },
   onMsg(t) { $('typing').textContent = ''; add(String(t).slice(0,1000), 'them'); },
   onTyping() { $('typing').textContent = t('typing'); clearTimeout(hooks._t); hooks._t = setTimeout(() => $('typing').textContent = '', 2500); },
   onLeft() { $('typing').textContent = ''; setOpen(false); sys(t('left')); }
@@ -340,14 +375,39 @@ const hooks = {
 const ok = SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase;
 try { T = Object.assign(ok ? supabaseTransport() : demoTransport(), hooks); } catch(e) { T = Object.assign(demoTransport(), hooks); }
 
-function startSearch() { $('searchSub').textContent = label(); show('search'); T.search(); }
+let botMode = false, botN = 0, botTimers = [], waitTimer;
+function searching() { return mode === 'search' || botMode; }
+function stopBot() { botMode = false; botTimers.forEach(clearTimeout); botTimers = []; }
+function botSay(lang2) {
+  const lines = I18N[lang2].bot; const i = Math.min(botN++, lines.length - 1);
+  $('typing').textContent = t('typing').replace(/^\S+\s/, 'Etay Bot ');
+  botTimers.push(setTimeout(() => { if (!botMode) return; $('typing').textContent = ''; add(lines[i], 'bot'); }, 900 + Math.random() * 700));
+}
+function startBot() {
+  clearTimeout(waitTimer); botMode = true; botN = 0;
+  show('chat'); botMode = true; $('log').innerHTML = ''; setOpen(true);
+  $('cstate').textContent = t('botLabel'); $('ctheme').textContent = '';
+  sys(t('botIntro')); botSay(lang); $('msg').focus();
+}
+function startSearch() {
+  $('searchSub').textContent = label(); $('waitBox').classList.add('hide'); $('copied').textContent = '';
+  show('search'); T.search();
+  clearTimeout(waitTimer); waitTimer = setTimeout(() => { if (mode === 'search') $('waitBox').classList.remove('hide'); }, 20000);
+}
+$('botBtn').onclick = startBot;
+$('invite').onclick = async () => {
+  const text = t('inviteText');
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(text); $('copied').textContent = t('copied'); } catch (e) {}
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+};
 $('start').onclick = startSearch;
-$('cancel').onclick = () => { T.cancel(); show('home'); };
-$('next').onclick = () => { T.leave(); startSearch(); };
-$('report').onclick = () => { T.leave(); setOpen(false); sys(t('reported')); };
+$('cancel').onclick = () => { clearTimeout(waitTimer); T.cancel(); show('home'); };
+$('next').onclick = () => { if (botMode) { stopBot(); startSearch(); return; } T.leave(); startSearch(); };
+$('report').onclick = () => { if (botMode) { stopBot(); startSearch(); return; } T.leave(); setOpen(false); sys(t('reported')); };
 let lastType = 0;
-$('msg').oninput = () => { const n = Date.now(); if (n - lastType > 1500) { lastType = n; T.typing(); } };
-$('form').onsubmit = e => { e.preventDefault(); const t = $('msg').value.trim(); if (!t || $('msg').disabled) return; add(t,'me'); T.send(t); $('msg').value = ''; };
+$('msg').oninput = () => { const n = Date.now(); if (!botMode && n - lastType > 1500) { lastType = n; T.typing(); } };
+$('form').onsubmit = e => { e.preventDefault(); const t = $('msg').value.trim(); if (!t || $('msg').disabled) return; add(t,'me'); $('msg').value = ''; if (botMode) botSay(/[\u0600-\u06FF]/.test(t) ? 'ar' : 'fr'); else T.send(t); };
 addEventListener('beforeunload', () => T.leave && mode==='chat' && T.leave());
 
 // PWA
