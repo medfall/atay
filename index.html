@@ -182,43 +182,73 @@ let T;
 
 function supabaseTransport() {
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  let lobby, chat = null, partner = null, linked = false, hsTimer, tries = new Set();
-  const track = st => lobby.track({ st, pool, theme });
-  lobby = sb.channel('atay-lobby', { config: { presence: { key: me } } });
+  let lobby, chat = null, partner = null, linked = false, hsTimer, invTo = null, invTimer, since = 0, st = 'idle';
+  const tries = new Map(); // id -> heure d'échec (ignoré 15 s)
+  const track = s => { st = s; return lobby.track({ st: s, pool, theme, since }); };
+  const bc = (event, payload) => lobby.send({ type: 'broadcast', event, payload });
+  lobby = sb.channel('atay-lobby', { config: { presence: { key: me }, broadcast: { self: false } } });
   lobby.on('presence', { event: 'sync' }, () => {
     const s = lobby.presenceState();
     $('count').textContent = Object.keys(s).length + ' en ligne';
     if (mode === 'search' && !partner) match(s);
-  }).subscribe(st => { if (st === 'SUBSCRIBED') track('idle'); });
+  })
+  .on('broadcast', { event: 'invite' }, ({ payload: p }) => {
+    // quelqu'un nous propose une discussion : on accepte si on est libre
+    if (p.to !== me || mode !== 'search' || partner || invTo) return;
+    bc('accept', { from: me, to: p.from }); open(p.from);
+  })
+  .on('broadcast', { event: 'accept' }, ({ payload: p }) => {
+    if (p.to !== me || p.from !== invTo || partner) return;
+    clearTimeout(invTimer); invTo = null; open(p.from);
+  })
+  .subscribe(s => { if (s === 'SUBSCRIBED') track(mode === 'search' ? 'waiting' : 'idle'); });
 
+  // salon "Tout le monde" compatible avec tous ; thème ignoré après 10 s d'attente
+  function ok(m) {
+    const poolOk = pool === 'all' || m.pool === 'all' || m.pool === pool;
+    const late = Date.now() - Math.min(since, m.since || since) > 10000;
+    return poolOk && (m.theme === theme || late);
+  }
+  function waiting(s) {
+    const now = Date.now();
+    return Object.entries(s).filter(([k, v]) => {
+      const m = v[v.length - 1];
+      return k !== me && m.st === 'waiting' && ok(m) && !(now - (tries.get(k) || 0) < 15000);
+    }).map(([k]) => k).sort();
+  }
   function match(s) {
-    const w = Object.entries(s).filter(([k,v]) => { const m = v[v.length-1]; return m.st==='waiting' && m.pool===pool && m.theme===theme && !tries.has(k); })
-      .map(([k]) => k).sort();
-    const i = w.indexOf(me); if (i < 0) return;
-    const p = w[i % 2 ? i-1 : i+1]; if (p) open(p);
+    const w = waiting(s);
+    $('searchSub').textContent = label() + (w.length ? '' : ' · personne d’autre ne cherche pour l’instant');
+    if (invTo) return;
+    // on n'invite que les identifiants plus grands que le nôtre : pas d'invitations croisées
+    const c = w.find(k => k > me); if (!c) return;
+    invTo = c; bc('invite', { from: me, to: c });
+    invTimer = setTimeout(() => { tries.set(c, Date.now()); invTo = null; match(lobby.presenceState()); }, 4000);
   }
   function open(p) {
     partner = p; linked = false; track('pairing');
-    const room = 'atay-chat-' + [me,p].sort().join('-');
+    const room = 'atay-chat-' + [me, p].sort().join('-');
+    const link = () => { if (linked || !chat) return; linked = true; clearTimeout(hsTimer); track('chatting'); chat.send({ type:'broadcast', event:'hello', payload:{} }); T.onConnect(); };
     chat = sb.channel(room, { config: { presence: { key: me }, broadcast: { self: false } } });
-    chat.on('broadcast', { event: 'msg' }, ({payload}) => T.onMsg(payload.t))
+    chat.on('broadcast', { event: 'hello' }, link)
+        .on('broadcast', { event: 'msg' }, ({ payload }) => { link(); T.onMsg(payload.t); })
         .on('broadcast', { event: 'typing' }, () => T.onTyping())
         .on('broadcast', { event: 'bye' }, () => lost())
-        .on('presence', { event: 'sync' }, () => {
-          if (!linked && chat.presenceState()[partner]) { linked = true; clearTimeout(hsTimer); track('chatting'); T.onConnect(); }
-        })
-        .on('presence', { event: 'leave' }, ({key}) => { if (linked && key === partner) lost(); })
-        .subscribe(st => { if (st === 'SUBSCRIBED') chat.track({}); });
-    hsTimer = setTimeout(() => { if (!linked) { tries.add(p); drop(); track('waiting'); } }, 6000);
+        .on('presence', { event: 'sync' }, () => { if (chat?.presenceState()[partner]) link(); })
+        .on('presence', { event: 'leave' }, ({ key }) => { if (linked && key === partner) lost(); })
+        .subscribe(s => { if (s === 'SUBSCRIBED') { chat.track({}); chat.send({ type:'broadcast', event:'hello', payload:{} }); } });
+    hsTimer = setTimeout(() => { if (!linked) { tries.set(p, Date.now()); drop(); if (mode === 'search') track('waiting'); } }, 15000);
   }
   function drop() { clearTimeout(hsTimer); if (chat) sb.removeChannel(chat); chat = null; partner = null; linked = false; }
-  function lost() { if (!partner) return; drop(); track('idle'); T.onLeft(); }
+  function lost() { if (!partner) return; tries.set(partner, Date.now()); drop(); track('idle'); T.onLeft(); }
+  // retour sur l'onglet (mobile) : on se réannonce
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && lobby) track(st); });
   return {
-    search() { tries.clear(); track('waiting'); },
-    cancel() { drop(); track('idle'); },
+    search() { since = Date.now(); track('waiting'); },
+    cancel() { clearTimeout(invTimer); invTo = null; drop(); track('idle'); },
     send(t) { chat?.send({ type:'broadcast', event:'msg', payload:{ t } }); },
     typing() { chat?.send({ type:'broadcast', event:'typing', payload:{} }); },
-    leave() { if (chat) chat.send({ type:'broadcast', event:'bye', payload:{} }); drop(); track('idle'); }
+    leave() { if (partner) tries.set(partner, Date.now()); if (chat) chat.send({ type:'broadcast', event:'bye', payload:{} }); clearTimeout(invTimer); invTo = null; drop(); track('idle'); }
   };
 }
 
